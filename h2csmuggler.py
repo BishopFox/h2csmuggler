@@ -37,20 +37,26 @@ def handle_response(response_headers, stream_id):
 
 
 def establish_tcp_connection(proxy_url):
+    import socket, ssl
     global MAX_TIMEOUT
 
     port = proxy_url.port or (80 if proxy_url.scheme == "http" else 443)
     connect_args = (proxy_url.hostname, int(port))
 
     sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    sock.settimeout(MAX_TIMEOUT)
 
-    retSock = sock
+    # --- Modern SSL handling ---
     if proxy_url.scheme == "https":
-        retSock = ssl.wrap_socket(sock, ssl_version=ssl.PROTOCOL_TLS)
+        # create an SSL context (modern replacement for ssl.wrap_socket)
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE  # ignore certificate validation for lab testing
+        retSock = ctx.wrap_socket(sock, server_hostname=None)
+    else:
+        retSock = sock
 
-    retSock.settimeout(MAX_TIMEOUT)
     retSock.connect(connect_args)
-
     return retSock
 
 
