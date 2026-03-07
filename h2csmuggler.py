@@ -43,15 +43,19 @@ def establish_tcp_connection(proxy_url):
     connect_args = (proxy_url.hostname, int(port))
 
     sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    sock.settimeout(MAX_TIMEOUT)
 
-    retSock = sock
     if proxy_url.scheme == "https":
-        retSock = ssl.wrap_socket(sock, ssl_version=ssl.PROTOCOL_TLS)
+        context = ssl.create_default_context()
 
-    retSock.settimeout(MAX_TIMEOUT)
-    retSock.connect(connect_args)
+        # For lab/THM boxes with self-signed certs or IP-based cert mismatch:
+        context.check_hostname = False
+        context.verify_mode = ssl.CERT_NONE
 
-    return retSock
+        sock = context.wrap_socket(sock, server_hostname=proxy_url.hostname)
+
+    sock.connect(connect_args)
+    return sock
 
 
 def send_initial_request(connection, proxy_url, settings):
